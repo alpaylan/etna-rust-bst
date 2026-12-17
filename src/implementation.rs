@@ -190,7 +190,8 @@ pub(crate) fn union_(l: Tree, r: Tree, f: usize) -> Tree {
         */
         /*|| union_8 */
         /*|
-        (T(box l1, k1, v1, box r1), T(box l2, k2, v2, box r2)) => {
+        (T(l1, k1, v1, r1), T(l2, k2, v2, r2)) => {
+            let (l1, r1, l2, r2) = (*l1, *r1, *l2, *r2);
             if k1 == k2 {
                 T(
                     Box::new(union_(l1, l2, f1)),

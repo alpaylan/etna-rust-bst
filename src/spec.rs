@@ -2,6 +2,9 @@ use etna_rs_utils::Implies as _;
 
 use crate::implementation::{Tree, delete, find, insert, union};
 
+/// Trees are equivalent when they hold the same bindings (`=~=` in the
+/// Haskell original). Insertion order changes a tree's shape but not its
+/// contents, so the metamorphic properties compare with this, not `==`.
 fn tree_eq(t1: &Tree, t2: &Tree) -> bool {
     to_list(t1) == to_list(t2)
 }
@@ -45,6 +48,7 @@ fn to_list(t: &Tree) -> Vec<(i32, i32)> {
         }
     }
 }
+
 
 fn delete_key(k: i32, xs: &[(i32, i32)]) -> Vec<(i32, i32)> {
     xs.iter().filter(|(x, _)| *x != k).cloned().collect()
@@ -155,55 +159,70 @@ pub fn prop_union_model(t1: Tree, t2: Tree) -> Option<bool> {
 
 pub fn prop_insert_insert(t: Tree, k: i32, k2: i32, v: i32, v2: i32) -> Option<bool> {
     is_bst(&t).implies(|| {
-        (insert(k, v, insert(k2, v2, t.clone())))
-            == if k == k2 {
+        tree_eq(
+            &insert(k, v, insert(k2, v2, t.clone())),
+            &if k == k2 {
                 insert(k, v, t.clone())
             } else {
                 insert(k2, v2, insert(k, v, t.clone()))
-            }
+            },
+        )
     })
 }
 
 pub fn prop_insert_delete(t: Tree, k: i32, k2: i32, v: i32) -> Option<bool> {
     is_bst(&t).implies(|| {
-        (insert(k, v, delete(k2, t.clone())))
-            == if k == k2 {
+        tree_eq(
+            &insert(k, v, delete(k2, t.clone())),
+            &if k == k2 {
                 insert(k, v, t.clone())
             } else {
                 delete(k2, insert(k, v, t.clone()))
-            }
+            },
+        )
     })
 }
 
 pub fn prop_insert_union(t: Tree, t2: Tree, k: i32, v: i32) -> Option<bool> {
     is_bst(&t).implies(|| {
         is_bst(&t2).implies(|| {
-            insert(k, v, union(t.clone(), t2.clone()))
-                == union(insert(k, v, t.clone()), t2.clone())
+            tree_eq(
+                &insert(k, v, union(t.clone(), t2.clone())),
+                &union(insert(k, v, t.clone()), t2.clone()),
+            )
         })
     })
 }
 
 pub fn prop_delete_insert(t: Tree, k: i32, k2: i32, v: i32) -> Option<bool> {
     is_bst(&t).implies(|| {
-        (delete(k, insert(k2, v, t.clone())))
-            == if k == k2 {
+        tree_eq(
+            &delete(k, insert(k2, v, t.clone())),
+            &if k == k2 {
                 delete(k, t.clone())
             } else {
                 insert(k2, v, delete(k, t.clone()))
-            }
+            },
+        )
     })
 }
 
 pub fn prop_delete_delete(t: Tree, k: i32, k2: i32) -> Option<bool> {
-    is_bst(&t).implies(|| delete(k, delete(k2, t.clone())) == delete(k2, delete(k, t.clone())))
+    is_bst(&t).implies(|| {
+        tree_eq(
+            &delete(k, delete(k2, t.clone())),
+            &delete(k2, delete(k, t.clone())),
+        )
+    })
 }
 
 pub fn prop_delete_union(t1: Tree, t2: Tree, k: i32) -> Option<bool> {
     is_bst(&t1).implies(|| {
         is_bst(&t2).implies(|| {
-            delete(k, union(t1.clone(), t2.clone()))
-                == union(delete(k, t1.clone()), delete(k, t2.clone()))
+            tree_eq(
+                &delete(k, union(t1.clone(), t2.clone())),
+                &union(delete(k, t1.clone()), delete(k, t2.clone())),
+            )
         })
     })
 }
@@ -211,22 +230,26 @@ pub fn prop_delete_union(t1: Tree, t2: Tree, k: i32) -> Option<bool> {
 pub fn prop_union_delete_insert(t1: Tree, t2: Tree, k: i32, v: i32) -> Option<bool> {
     is_bst(&t1).implies(|| {
         is_bst(&t2).implies(|| {
-            union(delete(k, t1.clone()), insert(k, v, t2.clone()))
-                == insert(k, v, union(t1.clone(), t2.clone()))
+            tree_eq(
+                &union(delete(k, t1.clone()), insert(k, v, t2.clone())),
+                &insert(k, v, union(t1.clone(), t2.clone())),
+            )
         })
     })
 }
 
 pub fn prop_union_union_idempotent(t: Tree) -> Option<bool> {
-    is_bst(&t).implies(|| union(t.clone(), t.clone()) == t.clone())
+    is_bst(&t).implies(|| tree_eq(&union(t.clone(), t.clone()), &t))
 }
 
 pub fn prop_union_union_assoc(t1: Tree, t2: Tree, t3: Tree) -> Option<bool> {
     is_bst(&t1).implies(|| {
         is_bst(&t2).implies(|| {
             is_bst(&t3).implies(|| {
-                union(t1.clone(), union(t2.clone(), t3.clone()))
-                    == union(union(t1.clone(), t2.clone()), t3.clone())
+                tree_eq(
+                    &union(t1.clone(), union(t2.clone(), t3.clone())),
+                    &union(union(t1.clone(), t2.clone()), t3.clone()),
+                )
             })
         })
     })
